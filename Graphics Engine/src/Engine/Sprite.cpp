@@ -72,8 +72,10 @@ bool Sprite::SetSpriteSheet(int columns, int rows)
     selectedRow = 0;
     activeAnimation.clear();
     animations.clear();
+    rectAnimations.clear();
+    hasIdleRect = false;
 
-  
+
     const float frameWidth = static_cast<float>(texture->GetWidth()) / columns;
     const float frameHeight = static_cast<float>(texture->GetHeight()) / rows;
     if (frameHeight > 0.0f)
@@ -95,7 +97,7 @@ bool Sprite::SetFrame(int column, int row)
 bool Sprite::AddAnimation(const std::string& name, int row, int frameCount,
     float fps, bool loop, int startColumn)
 {
-    if (name.empty() || row < 0 || row >= sheetRows ||frameCount < 1 || startColumn < 0 || startColumn >= sheetColumns 
+    if (name.empty() || row < 0 || row >= sheetRows || frameCount < 1 || startColumn < 0 || startColumn >= sheetColumns
         || frameCount > sheetColumns - startColumn || fps <= 0.0f || animations.find(name) != animations.end()) return false;
 
     animations.emplace(name, Animation(row, startColumn, frameCount, fps, loop));
@@ -169,17 +171,79 @@ int Sprite::GetCurrentFrame() const
     return found == animations.end() ? 0 : found->second.GetCurrentFrame();
 }
 
+bool Sprite::IsValidRect(const glm::ivec4& r) const
+{
+    return texture && r.x >= 0 && r.y >= 0 && r.z > 0 && r.w > 0 &&
+        r.x + r.z <= texture->GetWidth() &&
+        r.y + r.w <= texture->GetHeight();
+}
+
+bool Sprite::SetSourceRect(int x, int y, int width, int height)
+{
+    const glm::ivec4 rect(x, y, width, height);
+    if (!IsValidRect(rect))
+        return false;
+
+    StopAnimation();
+    idleRect = rect;
+    hasIdleRect = true;
+    SetScale(static_cast<float>(width) / static_cast<float>(height), 1.0f);
+    return true;
+}
+
+bool Sprite::AddRectAnimation(const std::string& name,
+    const std::vector<glm::ivec4>& frames, float fps, bool loop)
+{
+    if (name.empty() || frames.empty() || fps <= 0.0f ||
+        animations.find(name) != animations.end())
+        return false;
+
+    for (const auto& rect : frames)
+        if (!IsValidRect(rect)) return false;
+
+    animations.emplace(name, Animation(0, 0, static_cast<int>(frames.size()), fps, loop));
+    rectAnimations.emplace(name, frames);
+    return true;
+}
+
+glm::vec4 Sprite::RectToUV(const glm::ivec4& rect) const
+{
+    const float imageWidth = static_cast<float>(texture->GetWidth());
+    const float imageHeight = static_cast<float>(texture->GetHeight());
+
+
+    return glm::vec4
+    (
+        static_cast<float>(rect.x) / imageWidth,
+        1.0f - static_cast<float>(rect.y + rect.w) / imageHeight,
+        static_cast<float>(rect.z) / imageWidth,
+        static_cast<float>(rect.w) / imageHeight
+    );
+}
+
 glm::vec4 Sprite::GetUVRect() const
 {
+    auto frameList = rectAnimations.find(activeAnimation);
+    if (frameList != rectAnimations.end())
+    {
+        auto animation = animations.find(activeAnimation);
+        if (animation != animations.end())
+        {
+            const int index = animation->second.GetCurrentFrame();
+            if (index >= 0 && index < static_cast<int>(frameList->second.size()))
+                return RectToUV(frameList->second[index]);
+        }
+    }
+
+    if (hasIdleRect)
+        return RectToUV(idleRect);
+
     const float cellWidth = 1.0f / static_cast<float>(sheetColumns);
     const float cellHeight = 1.0f / static_cast<float>(sheetRows);
-
-    // image rows are numbered top down and OpenGL texture V increases botto mup.
     return glm::vec4
     (
         static_cast<float>(selectedColumn) * cellWidth,
         1.0f - static_cast<float>(selectedRow + 1) * cellHeight,
-        cellWidth,
-        cellHeight
+        cellWidth, cellHeight
     );
 }

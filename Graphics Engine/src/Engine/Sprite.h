@@ -8,6 +8,8 @@
 #include "VAO-VBO-IBO/IndexBuffer.h"
 
 #include <glm/vec4.hpp>
+#include <glm/vec2.hpp>
+#include <vector>
 #include <memory>
 #include <string>
 #include <unordered_map>
@@ -40,6 +42,9 @@ public:
     bool IsAnimationFinished() const;
     int GetCurrentFrame() const;
 
+    // cut uneven atlas
+    bool SetSourceRect(int x, int y, int width, int height);
+    bool AddRectAnimation(const std::string& name, const std::vector<glm::ivec4>& frames, float fps, bool loop = true);
     glm::vec4 GetUVRect() const;
     const glm::vec4& GetTint() const { return tint; }
     const Texture2D& GetTexture() const { return *texture; }
@@ -59,4 +64,9 @@ private:
     int selectedRow = 0;
     std::unordered_map<std::string, Animation> animations;
     std::string activeAnimation;
+    std::unordered_map<std::string, std::vector<glm::ivec4>> rectAnimations;
+    glm::ivec4 idleRect{ 0, 0, 0, 0 };
+    bool hasIdleRect = false;
+    bool IsValidRect(const glm::ivec4& rect) const;
+    glm::vec4 RectToUV(const glm::ivec4& rect) const;
 };

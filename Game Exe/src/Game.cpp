@@ -1,169 +1,122 @@
 #include "Game.h"
+
 #include <cmath>
-#include <time.h>
 #include <iostream>
+#include <vector>
 
 void Game::OnInit()
 {
-    triangle1 = CreateTriangle(1.0f, 0.0f, 0.0f);
-    square1 = CreateSquare(0.0f, 0.0f, 1.0f);
-
-    triangle1->SetPosition(-0.9f, 0.0f);
-    triangle1->SetScale(0.7f, 0.7f);
-    triangle1->SetRotation(15.0f);
-
-    square1->SetPosition(0.9f, 0.0f);
-    square1->SetScale(0.7f, 0.7f);
-
-
-    // Camera uses world units is not normalized
     GetCamera().SetPosition(0.0f, 0.0f);
-    GetCamera().SetVerticalSize(3.0f);
-    GetCamera().SetZoom(1.0f);
+    GetCamera().SetVerticalSize(3.5f);
 
-    sprite1 = CreateSprite("res/sprites/PadoruSprite.png"); // padoru Static
-
-    if (sprite1)
+    rock = CreateSprite("res/sprites/Rock.jfif");
+    if (!rock)
     {
-        sprite1->SetPosition(2.0f, 0.0f);
-        sprite1->SetRotation(0.0f);
-        sprite1->SetTint(1.0f, 1.0f, 1.0f, 1.0f);
-        sprite1->SetActive(true); // deactivated to test
-        sprite1->SetCollisionEnabled(true);
-        sprite1->SetCollisionBox(1.0f, 1.0f);
-        sprite1->SetWeight(1.0f);
-        //sprite1->SetStaticCollider(true); you can make it static instead of assigning weight to it
-    }
-
-    padoruSprite = CreateSprite("res/sprites/PadoruSpriteSheet.png"); // Padoru Animation
-    if (!padoruSprite)
-    {
-        std::cerr << "Could not create Padoru sprite!\n";
+        std::cerr << "Could not create rock sprite!\n";
         return;
     }
+    rock->SetSourceRect(78, 18, 90, 74);
 
-    // Tell the sprite how its atlas is divided before adding animations.
-    if (!padoruSprite->SetSpriteSheet(4, 1))
+    rock->SetPosition(1.5f, 0.0f);
+
+    float rockHeight = 1.0f;
+    float rockWidth = (90.0f / 74.0f) * rockHeight;
+    rock->SetScale(rockWidth, rockHeight);
+
+    rock->SetCollisionEnabled(true);
+    rock->SetCollisionBox(1.0f, 1.0f);
+    rock->SetStaticCollider(false);
+    rock->SetWeight(1.0f);
+
+    knuckles = CreateSprite("res/sprites/Knuckles_Sprite_Sheet.png");
+    const std::vector<glm::ivec4> walkFrames =
     {
-        std::cerr << "Padoru sprite sheet must have 4 equal columns!\n";
-        return;
-    }
+        {  0, 44, 34, 40 }, { 34, 44, 37, 40 },
+        { 73, 44, 46, 40 }, {122, 44, 42, 40 },
+        {172, 44, 33, 40 }, {206, 44, 35, 40 },
+        {244, 44, 46, 40 }, {290, 44, 42, 40 }
+    };
 
-    if (!padoruSprite->AddAnimation("Spin", 0, 4, 6.0f, true))
+    const std::vector<glm::ivec4> spinFrames =
     {
-        std::cerr << "Could not register Spin animation!\n";
-        return;
-    }
+        {  0, 132, 33, 35 }, { 33, 132, 32, 35 },
+        { 65, 132, 32, 35 }, { 97, 132, 32, 35 },
+        {129, 132, 32, 35 }, {161, 132, 32, 35 }
+    };
 
-    padoruSprite->SetPosition(0.0f, 0.0f);
-    padoruSprite->SetFrame(0, 0); // Idle: display only first frame
-    padoruSprite->SetCollisionEnabled(true);
-    padoruSprite->SetCollisionBox(1.0f, 1.0f);
-    padoruSprite->SetWeight(1.0f);
-    
+ 
+    const std::vector<glm::ivec4> hitFrames =
+    {
+        {424, 87, 36, 40 }, {463, 87, 32, 40 },
+        {497, 87, 33, 40 }, {531, 87, 32, 40 }
+    };
+
+    knuckles->SetSourceRect(0, 0, 37, 42) &&
+    knuckles->AddRectAnimation("Walk", walkFrames, 10.0f, true) &&
+    knuckles->AddRectAnimation("Spin", spinFrames, 12.0f, true) &&
+    knuckles->AddRectAnimation("Hit", hitFrames, 8.0f, false);
+
+
+    knuckles->SetPosition(-1.6f, 0.0f);
+    knuckles->SetScale(1.0f, 1.0f);
+    knuckles->SetCollisionEnabled(true);
+    knuckles->SetCollisionBox(1.0f, 1.0f);
+    knuckles->SetWeight(1.0f);
 }
 
 void Game::OnUpdate(float deltaTime)
 {
-    const float shapeSpeed = 2.0f;
-    const float cameraSpeed = 2.0f;
-    const float zoomSpeed = 1.0f;
 
-    // WASD moves the triangle
-    glm::vec2 shapeDirection(0.0f);
-
-    /* CODE THAT MOVED THE TRIANGLE
-    if (GetKey(Key::A)) shapeDirection.x -= 1.0f;
-    if (GetKey(Key::D)) shapeDirection.x += 1.0f;
-    if (GetKey(Key::S)) shapeDirection.y -= 1.0f;
-    if (GetKey(Key::W)) shapeDirection.y += 1.0f;
-
-    if (triangle1 && glm::length(shapeDirection) > 0.0f)
+    if (reacting)
     {
-        shapeDirection = glm::normalize(shapeDirection);
-        triangle1->SetPosition
-        (
-            triangle1->GetPosX() + shapeDirection.x * shapeSpeed * deltaTime,
-            triangle1->GetPosY() + shapeDirection.y * shapeSpeed * deltaTime
-        );
-    }*/
-
-    // Arrow keys move camera 
-    glm::vec2 cameraDirection(0.0f);
-    if (GetKey(Key::Left)) cameraDirection.x -= 1.0f;
-    if (GetKey(Key::Right)) cameraDirection.x += 1.0f;
-    if (GetKey(Key::Down)) cameraDirection.y -= 1.0f;
-    if (GetKey(Key::Up)) cameraDirection.y += 1.0f;
-
-    if (glm::length(cameraDirection) > 0.0f)
-    {
-        cameraDirection = glm::normalize(cameraDirection);
-        GetCamera().Move
-        (
-            cameraDirection.x * cameraSpeed * deltaTime,
-            cameraDirection.y * cameraSpeed * deltaTime
-        );
-    }
-
-    // E zoom in -  Q zooms out
-    float zoomDirection = 0.0f;
-    if (GetKey(Key::E)) zoomDirection += 1.0f;
-    if (GetKey(Key::Q)) zoomDirection -= 1.0f;
-
-    if (zoomDirection != 0.0f)
-    {
-        const float newZoom = std::max(0.25f,GetCamera().GetZoom() + zoomDirection * zoomSpeed * deltaTime);
-        GetCamera().SetZoom(newZoom);
-    }
-
-    if (square1)
-        square1->SetRotation(square1->GetRotation() + 45.0f * deltaTime);
-
-    // PADORU ANIMATION CODE =======================================
-    if (padoruSprite == nullptr)
+        if (knuckles->IsAnimationFinished())
+        {
+            reacting = false;
+            knuckles->StopAnimation();
+        }
         return;
-
-    const float speed = 2.0f;
+    }
 
     float dx = 0.0f;
     float dy = 0.0f;
 
-    if (GetKey(Key::W)) dy += 1.0f;
-    if (GetKey(Key::S)) dy -= 1.0f;
     if (GetKey(Key::A)) dx -= 1.0f;
     if (GetKey(Key::D)) dx += 1.0f;
+    if (GetKey(Key::S)) dy -= 1.0f;
+    if (GetKey(Key::W)) dy += 1.0f;
 
-    bool isMoving = (dx != 0.0f || dy != 0.0f);
+    bool moving = (dx != 0.0f || dy != 0.0f);
+    bool spinning = GetKey(Key::Space);
 
-    if (isMoving)
+    if (moving)
     {
-        // Normalize diagonal movement
         float length = std::sqrt(dx * dx + dy * dy);
         dx /= length;
         dy /= length;
 
-        padoruSprite->SetPosition
-        (
-            padoruSprite->GetPosX() + dx * speed * deltaTime,
-            padoruSprite->GetPosY() + dy * speed * deltaTime
-        );
-
-        padoruSprite->PlayAnimation("Spin");
+        float speed = spinning ? 3.0f : 1.8f;
+        knuckles->SetPosition(knuckles->GetPosX() + dx * speed * deltaTime, knuckles->GetPosY() + dy * speed * deltaTime);
     }
+
+    if (spinning)
+        knuckles->PlayAnimation("Spin");
+    else if (moving)
+        knuckles->PlayAnimation("Walk");
     else
+        knuckles->StopAnimation();
+}
+
+void Game::OnCollision(Entity2D& a, Entity2D& b)
+{
+    if (!knuckles || !rock || rockHit)
+        return;
+
+    bool touchedRock = (&a == knuckles && &b == rock) || (&a == rock && &b == knuckles);
+
+    if (touchedRock)
     {
-        // Stop animation and return to the first frame
-        padoruSprite->StopAnimation();
+        rockHit = true;
+        reacting = true;
+        knuckles->PlayAnimation("Hit", true);
     }
 }
-
-void Game::OnRender()
-{
-
-}
-
-void Game::OnDeInit()
-{
-
-}
-
